@@ -586,6 +586,7 @@ function renderHistory(list) {
 // code: each recorded frame is a state exactly as the live stream sent it.
 const replay = {
   on: false,
+  loading: false,    // fetching the recordings (slow connections take a moment)
   recs: {},          // mode -> recording
   rec: null,         // the recording on screen
   playing: false,
@@ -601,6 +602,8 @@ const replay = {
     $('#speed-field').hidden = false;
     $('#docs-link').hidden = true;
     document.querySelectorAll('input[name="fans"], input[name="hold"]').forEach((i) => { i.disabled = true; });
+    this.loading = true;
+    renderControls();
     const loaded = await Promise.all(RECORDINGS.map(async (mode) => {
       try {
         const r = await fetch(`recordings/${mode}.json`);
@@ -608,12 +611,14 @@ const replay = {
       } catch { return null; }
     }));
     loaded.filter(Boolean).forEach((rec) => { this.recs[rec.mode] = rec; });
+    this.loading = false;
     // The four recorded runs, for comparing in Past drops (most dramatic first).
     renderHistory(RECORDINGS.map((m) => this.recs[m]?.summary).filter(Boolean).reverse());
     this.load(selected('mode'));
   },
 
   load(mode) {
+    if (this.loading) return;   // start() loads the selected one when the files arrive
     this.playing = false;
     this.rec = this.recs[mode] || null;
     if (!this.rec) {
@@ -672,7 +677,8 @@ const replay = {
 function renderReplayControls() {
   const done = replay.rec && replay.next >= replay.rec.frames.length;
   const btn = $('#release-btn');
-  btn.textContent = !replay.rec ? 'Recording missing'
+  btn.textContent = replay.loading ? 'Loading the recordings...'
+    : !replay.rec ? 'Recording missing'
     : done ? 'Play again'
     : replay.playing ? 'Playing...'
     : replay.next > 1 ? 'Resume' : `Play the run with ${fmt(replay.rec.fans)} fans`;

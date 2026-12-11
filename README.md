@@ -5,6 +5,9 @@ the same seats over and over. Rush sells exactly 500, and a load test proves it.
 waiting room at the edge, it handles **a million people in line** while the server
 answers about 2,000 requests.
 
+**Watch it: [flash-sale-engine-web.vercel.app](https://flash-sale-engine-web.vercel.app)**
+(recordings of real runs; [run it yourself](#how-to-run-it) to book a seat live).
+
 Built with FastAPI, Redis (Lua scripts), Postgres and k6, plus a live demo page in plain
 HTML, CSS and SVG with no build step.
 

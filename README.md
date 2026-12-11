@@ -16,7 +16,7 @@ dot outside the arena wall is a person holding a ticket for a seat that doesn't 
 ![A million fans through the waiting room at the edge: 500 sold, none twice; about 2,000 requests reached the server.](docs/million-at-the-edge.png)
 
 *A million fans through the waiting room at the edge: sold out with none sold twice. The
-server answered about 2,000 requests; a CDN would have answered the other ~7 million.*
+server answered about 2,000 requests; a CDN would have answered the other ~5.5 million.*
 
 | Same rush, same laptop | Seats sold | Oversold | Slowest bookings (p99) |
 |---|---|---|---|
@@ -392,28 +392,23 @@ That's what makes it scale: 10,000 or 10 million in line cost the server about t
 A fictional concert, *Lumen Riot: Live at Rush Arena*, with 500 seats. Open
 http://localhost:8000 while the API is running.
 
-The page is laid out so a whole rush fits on one laptop screen: controls at the top,
-the arena and your phone side by side, and charts and history one scroll below.
+**Left: run a ticket drop.** Pick how bookings are handled (simple, safe, safe with a
+waiting room, or the waiting room at the edge), how many fans (1k to 1M; over 10k only
+with the edge) and how long a held seat lasts. Then: **1. Open ticket sales** (resets
+the arena) and **2. Release the fans**. 15% of fans walk away from their hold, so you
+can watch those seats expire and get resold. Past drops are listed below, to compare
+the versions.
 
-**Top: run a ticket drop.** Pick the booking system (Simple, Safe, Waiting room, At the
-edge), how many fans (1k to 1M; over 10k only at the edge) and how long a held seat
-lasts. Then **Open ticket sales** (resets the arena) and **Release the fans**. 15% of
-fans walk away from their hold, so you can watch those seats expire and get resold.
-
-**The arena.** One dot per seat: blue = sold, amber with an outline = on hold, hollow =
-free. With the simple version, every ticket past the 500th appears as a pink dot
-*outside* the arena wall: a person with a ticket and no seat. A thin bar under the
-status line shows how far the rush has got.
-
-**Below:** live requests per second and the slowest 1% of bookings (plus, at the edge,
-the CDN's share), and a table of past drops to compare the versions side by side.
+**Middle: the arena.** One dot per seat: blue = sold, amber with an outline = on hold,
+hollow = free. With the simple version, every ticket past the 500th appears as a pink
+dot *outside* the arena wall: a person with a ticket and no seat. Below: live requests
+per second and the slowest 1% of bookings (plus, at the edge, the CDN's share).
 
 **It moves continuously.** The page holds one connection open to `/demo/api/stream`
 (Server-Sent Events: the server pushes a new state about 7 times a second). Between
-updates, numbers glide to their new value, changed seats fill in a front-to-back wave
-(each pops briefly as it's held or sold), the charts scroll every frame (about 60 per
-second), and the phone's screens slide in. With the operating system's "reduce motion"
-setting on, everything updates instantly instead.
+updates, numbers glide to their new value, changed seats fill in a front-to-back wave,
+and the charts scroll every frame (about 60 per second). With the operating system's
+"reduce motion" setting on, everything updates instantly instead.
 
 **Right: your phone.** Buy a ticket yourself, through the same endpoints the fans use.
 Open sales, then press *Get tickets* on the phone before releasing the fans to be near

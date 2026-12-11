@@ -22,12 +22,6 @@ const MODE_NAMES = {
   edge: 'Waiting room at the edge',
 };
 const MAX_FANS = { naive: 20000, safe: 20000, queue: 20000, edge: 1000000 };
-const MODE_DESCRIPTIONS = {
-  naive: 'Simple: reads how many seats are left, then writes the new number. How most first versions work, and why they oversell.',
-  safe: 'Safe: Redis hands out each seat exactly once. A double-click still books one seat.',
-  queue: 'Waiting room: fans join a line and are let in 40 at a time, so booking stays fast.',
-  edge: 'At the edge: fans wait on a page a CDN serves, reading one shared status file. Your server only hears from people it lets in. Built for a million.',
-};
 
 async function api(method, url, body, headers = {}) {
   const res = await fetch(url, {
@@ -185,8 +179,7 @@ const arena = {
     const due = this.pending.filter((p) => p.at <= now);
     if (!due.length) return;
     this.pending = this.pending.filter((p) => p.at > now);
-    // .pop: a live change, so the seat pops (see styles.css). Bulk changes skip it.
-    due.forEach(({ i }) => this.seatEls[i].setAttribute('class', `seat ${this.target[i]} pop`));
+    due.forEach(({ i }) => this.seatEls[i].setAttribute('class', `seat ${this.target[i]}`));
   },
 
   // The simple version has no seat numbers: fill seats in order to show the count,
@@ -415,7 +408,6 @@ function renderControls() {
     i.disabled = Number(i.value) > MAX_FANS[mode];
   });
   $('#fans-note').hidden = mode === 'edge';
-  $('#mode-desc').textContent = MODE_DESCRIPTIONS[mode];
   const fans = Number(selected('fans'));
   $('#release-btn').textContent = `Release ${fmt(fans)} fans`;
   $('#release-btn').disabled = !!running;
@@ -497,10 +489,6 @@ function statusSentence(s) {
 
 function renderArena(s) {
   $('#arena-status').textContent = statusSentence(s);
-  // Progress of the rush: fans done out of fans released.
-  const sim = s.sim;
-  const progress = sim?.fans ? Math.min(1, (sim.counts.done || 0) / sim.fans) : 0;
-  $('#run-bar').style.width = `${(sim?.running || sim?.state === 'done' ? progress : 0) * 100}%`;
   if (!s.opened) return;
   const st = s.stats;
   const naive = s.mode === 'naive';
@@ -564,36 +552,23 @@ function feedCharts(s) {
   samples.final = !sim.running;
 }
 
-let historyRuns = null;    // run ids shown, to redraw only when a drop finishes
+let historyKey = '';
 function renderHistory(list) {
-  if (!list?.length) return;
-  const rows = list.slice(0, 6);
-  const runs = rows.map((h) => h.run);
-  if (historyRuns && runs.join() === historyRuns.join()) return;
-  const isNew = (h) => historyRuns && !historyRuns.includes(h.run);
-  historyRuns = runs;
-  // Newest first. A finished drop's row flashes once as it arrives.
-  const body = rows.map((h) => `
-    <tr class="${isNew(h) ? 'fresh' : ''}">
-      <td>${MODE_NAMES[h.mode]}${h.stopped ? ' (stopped)' : ''}</td>
-      <td class="num">${fmt(h.fans)}</td>
-      <td class="num">${fmt(h.sold)}</td>
-      <td class="num ${h.oversold > 0 ? 'bad' : ''}">${fmt(h.oversold)}</td>
-      <td class="num">${h.booking_p99_ms == null ? '-' : fmtMs(h.booking_p99_ms)}</td>
-      <td class="num">${h.server_requests == null ? '-' : fmt(h.server_requests)}</td>
-      <td class="num">${h.mode === 'edge' ? `about ${fmtBig(h.edge_requests)}` : '-'}</td>
-      <td class="num">${h.seconds} s</td>
-    </tr>`).join('');
-  $('#history').innerHTML = `
-    <table>
-      <thead><tr>
-        <th>Booking system</th><th class="num">Fans</th><th class="num">Sold</th>
-        <th class="num">Oversold</th><th class="num">Slowest 1% of bookings</th>
-        <th class="num">Requests to your server</th><th class="num">Answered by the CDN</th>
-        <th class="num">Took</th>
-      </tr></thead>
-      <tbody>${body}</tbody>
-    </table>`;
+  const key = JSON.stringify(list?.slice(0, 5).map((h) => h.run));
+  if (!list?.length || key === historyKey) return;   // only redraw when a drop finishes
+  historyKey = key;
+  // A list, newest first: a table doesn't fit this narrow column.
+  const items = list.slice(0, 5).map((h) => `
+    <li>
+      <p class="h-name">${MODE_NAMES[h.mode]}${h.stopped ? ' (stopped)' : ''}, ${fmt(h.fans)} fans</p>
+      <p class="h-facts">
+        <span>${fmt(h.sold)} sold</span>
+        <span class="${h.oversold > 0 ? 'bad' : ''}">${fmt(h.oversold)} oversold</span>
+        <span>slowest 1% of bookings: ${h.booking_p99_ms == null ? '-' : fmtMs(h.booking_p99_ms)}</span>
+        ${h.mode === 'edge' ? `<span>${fmt(h.server_requests)} requests reached the server; the CDN answered about ${fmtBig(h.edge_requests)}</span>` : ''}
+      </p>
+    </li>`).join('');
+  $('#history').innerHTML = `<ol class="history-list">${items}</ol>`;
 }
 
 /* ================================================================== frame loop */
@@ -766,11 +741,6 @@ const phone = {
         <div class="ph-push"><button class="btn primary" data-action="restart">Start over</button></div>`,
     }[view];
     this.screen.innerHTML = html();
-    // Restart the slide-in (styles.css .enter): removing and re-adding the class alone
-    // wouldn't replay it, reading offsetWidth in between makes the browser notice.
-    this.screen.classList.remove('enter');
-    void this.screen.offsetWidth;
-    this.screen.classList.add('enter');
   },
 
   // The waiting screen updates in place, so "ahead of you" can glide down.

@@ -76,21 +76,21 @@ a { color: var(--sold); }
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 2rem 4rem;
   align-items: end;
-  padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 2rem;
+  padding: 1.75rem clamp(1rem, 4vw, 3.5rem) 1.5rem;
   border-bottom: 2px solid var(--ink);
 }
 
 .poster h1 {
   font-family: var(--display);
   font-weight: 900;
-  font-size: clamp(4rem, 11vw, 9.5rem);
+  font-size: clamp(3.25rem, 7vw, 6rem);
   line-height: 0.82;
   letter-spacing: -0.01em;
   margin-left: -0.04em;
 }
 
 .poster-when {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   font-size: var(--step-1);
   font-weight: 600;
 }

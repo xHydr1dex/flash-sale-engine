@@ -16,7 +16,7 @@ dot outside the arena wall is a person holding a ticket for a seat that doesn't 
 ![A million fans through the waiting room at the edge: 500 sold, none twice; about 2,000 requests reached the server.](docs/million-at-the-edge.png)
 
 *A million fans through the waiting room at the edge: sold out with none sold twice. The
-server answered about 2,000 requests; a CDN would have answered the other ~5.5 million.*
+server answered about 2,000 requests; a CDN would have answered the other ~7 million.*
 
 | Same rush, same laptop | Seats sold | Oversold | Slowest bookings (p99) |
 |---|---|---|---|

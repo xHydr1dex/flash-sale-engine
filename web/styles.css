@@ -102,6 +102,15 @@ a { color: var(--sold); }
   color: var(--ink-soft);
 }
 
+/* The hosted version replays recordings: say so, plainly, before anything else. */
+.replay-banner {
+  padding: 0.75rem clamp(1rem, 4vw, 3.5rem);
+  background: var(--paper-deep);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+}
+.replay-banner p { max-width: 110ch; }
+
 /* ------------------------------------------------------------------ layout */
 
 .layout {
@@ -225,6 +234,10 @@ legend {
 }
 
 .steps .muted { grid-column: 2; }
+
+/* Replay has a single step (Play), so no step numbers. */
+.steps.single li { grid-template-columns: 1fr; }
+.steps.single li::before { display: none; }
 .steps .btn { justify-self: start; }
 
 .btn {
@@ -242,6 +255,8 @@ legend {
 
 .btn.primary { background: var(--ink); color: var(--paper); }
 .btn.primary:hover:not(:disabled) { background: #2D3157; }
+
+a.btn { display: inline-block; text-align: center; text-decoration: none; }
 
 .btn.quiet { border-color: transparent; background: transparent; text-decoration: underline; padding-inline: 0.25rem; }
 .btn.quiet:hover:not(:disabled) { background: transparent; color: var(--sold); }
@@ -507,6 +522,8 @@ legend {
 .stub-code p { font-size: var(--step--1); font-variant-numeric: tabular-nums; margin-top: 0.25rem; }
 
 /* ------------------------------------------------------------------ footer */
+
+.foot a + a { margin-left: 0.75rem; }
 
 .foot {
   border-top: 1px solid var(--rule);

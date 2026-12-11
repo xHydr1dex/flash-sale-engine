@@ -22,6 +22,10 @@ const MODE_NAMES = {
   edge: 'Waiting room at the edge',
 };
 const MAX_FANS = { naive: 20000, safe: 20000, queue: 20000, edge: 1000000 };
+const GITHUB_URL = 'https://github.com/xHydr1dex/flash-sale-engine';
+const RECORDINGS = ['naive', 'safe', 'queue', 'edge'];
+// ?replay forces the recorded version even when a server is running (for testing it).
+const FORCE_REPLAY = new URLSearchParams(location.search).has('replay');
 
 async function api(method, url, body, headers = {}) {
   const res = await fetch(url, {
@@ -369,7 +373,7 @@ function applyState(s) {
   renderArena(s);
   feedCharts(s);
   renderHistory(s.history);
-  phone.onState(s);
+  if (!replay.on) phone.onState(s);   // a recording has no phone to drive
 }
 
 function connect() {
@@ -391,7 +395,7 @@ async function refresh() {
 }
 
 setInterval(() => {
-  if (lastMessageAt && Date.now() - lastMessageAt > 3000) {
+  if (!replay.on && lastMessageAt && Date.now() - lastMessageAt > 3000) {
     $('#arena-status').textContent = 'Lost contact with the server. Is it running? (scripts/start.sh)';
   }
 }, 1000);
@@ -401,6 +405,7 @@ setInterval(() => {
 function selected(name) { return document.querySelector(`input[name="${name}"]:checked`).value; }
 
 function renderControls() {
+  if (replay.on) return renderReplayControls();
   const running = state?.sim?.running;
   const mode = selected('mode');
   // 100k and 1M fans only work with the edge waiting room.
@@ -416,6 +421,7 @@ function renderControls() {
 }
 
 function onModeChange() {
+  if (replay.on) return replay.load(selected('mode'));
   const mode = selected('mode');
   const fans = document.querySelector('input[name="fans"]:checked');
   if (mode === 'edge' && Number(fans.value) <= 10000) {
@@ -441,6 +447,7 @@ async function openSales() {
 }
 
 async function releaseFans() {
+  if (replay.on) return replay.play();
   const body = {
     mode: selected('mode'),
     hold_seconds: Number(selected('hold')),
@@ -458,6 +465,7 @@ async function releaseFans() {
 }
 
 async function stopFans() {
+  if (replay.on) return replay.pause();
   await api('POST', '/demo/api/stop');
   setMsg('Stopping the fans. Those mid-booking finish first.');
 }
@@ -571,10 +579,114 @@ function renderHistory(list) {
   $('#history').innerHTML = `<ol class="history-list">${items}</ol>`;
 }
 
+/* ================================================================== replay */
+
+// With no server behind the page (the hosted version on Vercel), it plays recordings of
+// real runs (web/recordings/, made by scripts/record_demo.py) through the same drawing
+// code: each recorded frame is a state exactly as the live stream sent it.
+const replay = {
+  on: false,
+  recs: {},          // mode -> recording
+  rec: null,         // the recording on screen
+  playing: false,
+  clock: 0,          // seconds since the fans were released, on the recording's clock
+  next: 0,           // index of the next frame to show
+  lastWall: 0,
+
+  async start() {
+    this.on = true;
+    $('#replay-banner').hidden = false;
+    $('#open-step').hidden = true;
+    $('.steps').classList.add('single');
+    $('#speed-field').hidden = false;
+    $('#docs-link').hidden = true;
+    document.querySelectorAll('input[name="fans"], input[name="hold"]').forEach((i) => { i.disabled = true; });
+    const loaded = await Promise.all(RECORDINGS.map(async (mode) => {
+      try {
+        const r = await fetch(`recordings/${mode}.json`);
+        return r.ok ? await r.json() : null;
+      } catch { return null; }
+    }));
+    loaded.filter(Boolean).forEach((rec) => { this.recs[rec.mode] = rec; });
+    // The four recorded runs, for comparing in Past drops (most dramatic first).
+    renderHistory(RECORDINGS.map((m) => this.recs[m]?.summary).filter(Boolean).reverse());
+    this.load(selected('mode'));
+  },
+
+  load(mode) {
+    this.playing = false;
+    this.rec = this.recs[mode] || null;
+    if (!this.rec) {
+      $('#arena-status').textContent = 'This recording is missing. Run scripts/record_demo.py to make it.';
+      return renderControls();
+    }
+    $(`input[name="fans"][value="${this.rec.fans}"]`).checked = true;
+    $(`input[name="hold"][value="${this.rec.hold_seconds}"]`).checked = true;
+    this.rewind();
+  },
+
+  rewind() {
+    this.next = 0;
+    this.clock = this.rec.frames[0].t;
+    lastServerMs = 0;          // the recording starts over: let earlier times through again
+    lastRun = null;            // ...and clear the charts
+    this.show(this.rec.frames[this.next++]);
+    renderControls();
+  },
+
+  play() {
+    if (!this.rec) return;
+    if (this.next >= this.rec.frames.length) this.rewind();   // "Play again"
+    this.playing = true;
+    this.lastWall = performance.now();
+    renderControls();
+  },
+
+  pause() {
+    this.playing = false;
+    renderControls();
+  },
+
+  step(now) {
+    if (!this.playing) return;
+    this.clock += ((now - this.lastWall) / 1000) * Number(selected('speed'));
+    this.lastWall = now;
+    const frames = this.rec.frames;
+    let latest = null;
+    while (this.next < frames.length && frames[this.next].t <= this.clock) latest = frames[this.next++];
+    if (latest) this.show(latest);
+    if (this.next >= frames.length) this.pause();
+  },
+
+  show(frame) {
+    // history: null keeps the four recorded runs in Past drops.
+    applyState({ ...frame, history: null });
+  },
+
+  // "Now" on the recording's clock, so the charts keep scrolling between frames.
+  serverNow() {
+    return (state?.sim?.started_ms || 0) + this.clock * 1000;
+  },
+};
+
+function renderReplayControls() {
+  const done = replay.rec && replay.next >= replay.rec.frames.length;
+  const btn = $('#release-btn');
+  btn.textContent = !replay.rec ? 'Recording missing'
+    : done ? 'Play again'
+    : replay.playing ? 'Playing...'
+    : replay.next > 1 ? 'Resume' : `Play the run with ${fmt(replay.rec.fans)} fans`;
+  btn.disabled = !replay.rec || replay.playing;
+  $('#stop-btn').hidden = !replay.playing;
+  $('#stop-btn').textContent = 'Pause';
+  $('#fans-note').hidden = true;
+}
+
 /* ================================================================== frame loop */
 
 let chartsDrawnFor = 0;   // server_ms of the last state drawn while no rush is running
 function frame(now) {
+  if (replay.on) replay.step(now);
   stepTweens(now);
   arena.step(now);
   const sim = state?.sim;
@@ -582,7 +694,8 @@ function frame(now) {
   // state arrives.
   if (sim?.started_ms && (sim.running || chartsDrawnFor !== state.server_ms)) {
     chartsDrawnFor = state.server_ms;
-    const end = sim.running ? Date.now() - (clockOffset || 0) : (sim.finished_ms || state.server_ms);
+    const now = replay.on ? replay.serverNow() : Date.now() - (clockOffset || 0);
+    const end = sim.running ? now : (sim.finished_ms || state.server_ms);
     const tNow = Math.max(0, (end - sim.started_ms) / 1000);
     Object.values(charts).forEach((c) => c.draw(tNow, sim.running && !reduceMotion));
   }
@@ -734,6 +847,13 @@ const phone = {
         <p class="ph-title">Seat given back</p>
         <p class="ph-lead">Seat ${extra.seat} is on sale again.</p>
         <div class="ph-push"><button class="btn primary" data-action="restart">Start over as a new fan</button></div>`,
+
+      replay: () => `
+        <p class="ph-title">Book on the live version</p>
+        <p class="ph-lead">This page replays recorded runs, so there's no ticket server behind it to book from.</p>
+        <p class="ph-note">Run Rush on your own machine to buy a seat while the fans rush:
+          join the line, double-click "Book", let a hold run out. One setup script installs everything.</p>
+        <div class="ph-push"><a class="btn primary" href="${GITHUB_URL}">Get it on GitHub</a></div>`,
 
       problem: () => `
         <p class="ph-title">That didn't work</p>
@@ -916,7 +1036,18 @@ function barcode(text) {
 
 /* ================================================================== start */
 
-function start() {
+// Is the real server behind this page? On a static host (Vercel) /demo/api/state is a 404
+// page, not JSON.
+async function serverIsThere() {
+  try {
+    const r = await fetch('/demo/api/state');
+    return r.ok && (r.headers.get('content-type') || '').includes('application/json');
+  } catch {
+    return false;
+  }
+}
+
+async function start() {
   arena.build();
   const empty = 'Fills in once fans are released';
   charts.rps = new LineChart($('#chart-rps'), { format: fmtRate, emptyText: empty });
@@ -933,12 +1064,18 @@ function start() {
     if (b) phone.act(b.dataset.action);
   });
 
-  phone.newFan();
-  phone.show('closed');
-  renderControls();
-  refresh();
-  connect();
   requestAnimationFrame(frame);
+  if (!FORCE_REPLAY && await serverIsThere()) {
+    phone.newFan();
+    phone.show('closed');
+    renderControls();
+    refresh();
+    connect();
+  } else {
+    $('#phone-user').textContent = '';
+    phone.show('replay');
+    await replay.start();
+  }
 }
 
 start();

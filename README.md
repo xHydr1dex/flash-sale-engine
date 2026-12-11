@@ -74,6 +74,21 @@ Run one load test with your own numbers:
 database password `rush`), all in `app/config.py` and overridable with environment
 variables. Set real values before running this anywhere but your own machine.
 
+### The hosted demo (recorded runs)
+
+The live demo needs the server, Redis, Postgres and fan processes running, which static
+hosting can't do. So the hosted version **replays recordings of real runs**: when the page
+finds no server behind it, it plays `web/recordings/*.json` through the same arena,
+charts and numbers, with a playback speed control and a banner saying it's a recording.
+The phone points to this repository instead of booking. Open
+`http://localhost:8000/demo/?replay` to see that version locally.
+
+- **Make new recordings** (API running): `wsl -d Ubuntu -- ~/.venvs/rush/bin/python scripts/record_demo.py`.
+  It records each booking system (simple 10,000 fans, safe and waiting room 3,000, edge
+  1,000,000) at five frames a second.
+- **Deploy on Vercel:** import this repository on vercel.com, set **Root Directory** to
+  `web`, framework preset **Other**, no build command. Every push to `main` redeploys.
+
 ---
 
 ## Project map: what does what
@@ -97,7 +112,8 @@ variables. Set real values before running this anywhere but your own machine.
 | **web/** | **The demo page** (plain HTML, CSS and JavaScript; no build step) |
 | `index.html` | Layout: controls, arena, phone. |
 | `styles.css` | The look: a gig poster on ticket stock. |
-| `app.js` | Reads the live stream (`/demo/api/stream`) and animates between updates; runs the phone's ticket flow. |
+| `app.js` | Reads the live stream (`/demo/api/stream`) and animates between updates; runs the phone's ticket flow. With no server behind it, replays the recordings instead. |
+| `recordings/` | Recorded real runs of each booking system, played by the hosted demo. |
 | **app/lua/** | **The atomic parts.** Each script runs in Redis start to finish, with nothing in between. |
 | `hold.lua` | Idempotency check, queue-token check, take a free seat, start its 5-minute clock. |
 | `confirm.lua` | Check the hold is yours and still valid; take it off the clock. |
@@ -117,6 +133,7 @@ variables. Set real values before running this anywhere but your own machine.
 | `setup_wsl.sh` | One-time install of everything inside WSL. |
 | `start.sh` / `stop.sh` | Start and stop the API. |
 | `run_all.sh` | Runs the three load tests, then `report.py`. |
+| `record_demo.py` | Records real runs into `web/recordings/` for the hosted (replay) demo. |
 | `report.py` | Turns `results/*.json` into `results/REPORT.md`. |
 
 ---

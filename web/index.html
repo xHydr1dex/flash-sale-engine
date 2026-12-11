@@ -24,6 +24,13 @@
     </p>
   </header>
 
+  <!-- Shown when there's no server behind the page (the hosted version): it replays recordings -->
+  <div class="replay-banner" id="replay-banner" hidden>
+    <p>You're watching recordings of real runs, made on a laptop with the real server, Redis and
+      Postgres. To run it live and book a seat yourself while the fans rush, run it from the
+      <a href="https://github.com/xHydr1dex/flash-sale-engine">GitHub repository</a>.</p>
+  </div>
+
   <main class="layout">
     <!-- Left: run a ticket drop -->
     <section class="controls" aria-labelledby="controls-title">
@@ -76,8 +83,18 @@
         <p class="muted small">15% of fans walk away without paying, so you can watch their seats come back.</p>
       </fieldset>
 
+      <fieldset class="choice" id="speed-field" hidden>
+        <legend>Playback speed</legend>
+        <div class="segmented">
+          <label><input type="radio" name="speed" value="1"><span>1×</span></label>
+          <label><input type="radio" name="speed" value="2" checked><span>2×</span></label>
+          <label><input type="radio" name="speed" value="4"><span>4×</span></label>
+        </div>
+        <p class="muted small">Times on the page stay real: at 2×, a 60-second run plays in 30.</p>
+      </fieldset>
+
       <ol class="steps">
-        <li>
+        <li id="open-step">
           <button type="button" class="btn" id="open-btn">Open ticket sales</button>
           <span class="muted small">Resets the arena. Then grab your own ticket on the phone to be near the front.</span>
         </li>
@@ -163,7 +180,8 @@
 
   <footer class="foot">
     <p>Rush, a ticket system that never oversells. FastAPI, Redis and Postgres.
-      <a href="/docs">API docs</a></p>
+      <a href="https://github.com/xHydr1dex/flash-sale-engine">Source on GitHub</a>
+      <a href="/docs" id="docs-link">API docs</a></p>
   </footer>
 </body>
 </html>

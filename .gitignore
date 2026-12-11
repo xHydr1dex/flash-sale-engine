@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+node_modules/
+
+# Raw k6 output; results/REPORT.md (the summary) is kept
+results/*.json
+
+# Created by a VS Code extension, not part of this project (contains local paths)
+.github/modernize/

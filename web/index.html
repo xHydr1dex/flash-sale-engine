@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rush: watch a ticket drop</title>
+  <meta name="description" content="A ticket system that never oversells. Release up to a million simulated fans against four versions of a booking system and watch what happens.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231C1F3A'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%230067B1'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="poster">
+    <div class="poster-title">
+      <h1>Lumen Riot</h1>
+      <p class="poster-when">Live at Rush Arena, Saturday 14 February, 8 pm. 500 seats.</p>
+    </div>
+    <p class="poster-pitch">
+      Thousands of fans, or a million, try to book the same 500 seats in the same few seconds.
+      Release them against four versions of the booking system and watch what each one does.
+      Every request that reaches the server is real.
+    </p>
+  </header>
+
+  <!-- Run a ticket drop: everything needed to start one, in one bar -->
+  <section class="console" aria-labelledby="console-title">
+    <h2 id="console-title" class="visually-hidden">Run a ticket drop</h2>
+    <div class="console-row">
+      <fieldset class="versions">
+        <legend>Booking system</legend>
+        <div class="tabs">
+          <label class="tab"><input type="radio" name="mode" value="naive" checked><span>Simple</span></label>
+          <label class="tab"><input type="radio" name="mode" value="safe"><span>Safe</span></label>
+          <label class="tab"><input type="radio" name="mode" value="queue"><span>Waiting room</span></label>
+          <label class="tab"><input type="radio" name="mode" value="edge"><span>At the edge</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="choice">
+        <legend>Fans</legend>
+        <div class="segmented">
+          <label><input type="radio" name="fans" value="1000" aria-label="1,000 fans"><span>1k</span></label>
+          <label><input type="radio" name="fans" value="3000" aria-label="3,000 fans" checked><span>3k</span></label>
+          <label><input type="radio" name="fans" value="10000" aria-label="10,000 fans"><span>10k</span></label>
+          <label><input type="radio" name="fans" value="100000" aria-label="100,000 fans"><span>100k</span></label>
+          <label><input type="radio" name="fans" value="1000000" aria-label="1,000,000 fans"><span>1M</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="choice">
+        <legend>Time to pay</legend>
+        <div class="segmented">
+          <label><input type="radio" name="hold" value="15"><span>15 s</span></label>
+          <label><input type="radio" name="hold" value="30" checked><span>30 s</span></label>
+          <label><input type="radio" name="hold" value="300"><span>5 min</span></label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="button" class="btn" id="open-btn">Open ticket sales</button>
+        <button type="button" class="btn primary" id="release-btn">Release 3,000 fans</button>
+        <button type="button" class="btn quiet" id="stop-btn" hidden>Stop the fans</button>
+      </div>
+    </div>
+
+    <div class="console-notes">
+      <p class="mode-desc" id="mode-desc"></p>
+      <p class="muted small" id="console-hint">
+        Open sales first to join on the phone before the fans arrive. 15% of fans walk away
+        without paying, so their seats come back.
+        <span id="fans-note">100k and 1M need the edge.</span>
+      </p>
+      <p class="control-msg" id="control-msg" role="status"></p>
+    </div>
+  </section>
+
+  <main class="stage-grid">
+    <!-- The arena and what it means -->
+    <section class="arena-panel" aria-labelledby="arena-status">
+      <p class="arena-status" id="arena-status" aria-live="polite">Ticket sales are closed. Choose a booking system, then open sales.</p>
+      <div class="run-progress" id="run-progress" aria-hidden="true"><span id="run-bar"></span></div>
+
+      <div class="arena-wrap">
+        <svg id="arena" viewBox="0 0 1000 600" role="img" aria-label="Seat map of the arena"></svg>
+        <p class="naive-note" id="naive-note" hidden>
+          The simple version doesn't track seat numbers, so seats fill in order here to show the count.
+          Every pink dot outside is a person holding a ticket for a seat that doesn't exist.
+        </p>
+      </div>
+
+      <div class="tally" id="tally">
+        <div class="tally-item"><span class="swatch sold" aria-hidden="true"></span><span class="tally-num" id="t-sold">0</span><span class="tally-label">sold</span></div>
+        <div class="tally-item"><span class="swatch held" aria-hidden="true"></span><span class="tally-num" id="t-held">0</span><span class="tally-label">on hold</span></div>
+        <div class="tally-item"><span class="swatch free" aria-hidden="true"></span><span class="tally-num" id="t-free">500</span><span class="tally-label">free</span></div>
+        <div class="tally-item oversold" id="oversold-box">
+          <span class="tally-num" id="t-oversold">0</span>
+          <span class="tally-label">tickets sold beyond the 500 seats</span>
+        </div>
+      </div>
+
+      <div class="queue-strip" id="queue-strip" hidden>
+        <span><strong id="q-line">0</strong> <span id="q-line-label">waiting in line</span></span>
+        <span><strong id="q-in">0</strong> let in so far</span>
+      </div>
+
+      <div class="edge-strip" id="edge-strip" hidden>
+        <div>
+          <span class="edge-num" id="e-server">0</span>
+          <span class="edge-label">requests reached your server</span>
+        </div>
+        <div>
+          <span class="edge-num" id="e-cdn">0</span>
+          <span class="edge-label">requests the CDN answered from its cache</span>
+        </div>
+        <p class="edge-note">The CDN's share is calculated, not sent: one laptop can't send 100,000
+          requests a second. Everything that reaches your server is real.</p>
+      </div>
+    </section>
+
+    <!-- You, as one fan -->
+    <aside class="phone-panel" aria-labelledby="phone-title">
+      <h2 id="phone-title">Your phone</h2>
+      <p class="muted small">Buy a ticket yourself, through the same system the fans are using.</p>
+      <div class="phone">
+        <div class="phone-bar"><span>Lumen Riot tickets</span><span id="phone-user"></span></div>
+        <div class="phone-screen" id="phone-screen" aria-live="polite"></div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="numbers" aria-labelledby="numbers-title">
+    <h2 id="numbers-title" class="visually-hidden">Live numbers</h2>
+    <div class="charts">
+      <figure class="chart">
+        <figcaption>Requests per second reaching your server</figcaption>
+        <div class="chart-box"><svg id="chart-rps" role="img" aria-label="Requests per second over time"></svg><div class="tip" hidden></div></div>
+      </figure>
+      <figure class="chart" id="chart-cdn-fig" hidden>
+        <figcaption>Requests per second the CDN answers (calculated)</figcaption>
+        <div class="chart-box"><svg id="chart-cdn" role="img" aria-label="CDN requests per second over time"></svg><div class="tip" hidden></div></div>
+      </figure>
+      <figure class="chart">
+        <figcaption>How long the slowest 1% of bookings take</figcaption>
+        <div class="chart-box"><svg id="chart-p99" role="img" aria-label="Slowest 1% of booking times over time"></svg><div class="tip" hidden></div></div>
+      </figure>
+    </div>
+
+    <h2 class="section-title">Past drops</h2>
+    <div class="history" id="history">
+      <p class="muted small">No drops yet. Release the fans to see how each version holds up.</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>Rush, a ticket system that never oversells. FastAPI, Redis and Postgres.
+      <a href="/docs">API docs</a></p>
+  </footer>
+</body>
+</html>
